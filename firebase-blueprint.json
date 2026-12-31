@@ -1,0 +1,237 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Authenticated UTME candidate profile containing personal info, target course, stream, and selected 3 elective subjects.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Student full name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Student email address (PII, owner-only read/write)."
+        },
+        "course": {
+          "type": "string",
+          "description": "Intended university course of study."
+        },
+        "stream": {
+          "type": "string",
+          "enum": ["SCIENCE", "ARTS", "COMMERCIAL"],
+          "description": "Academic stream selected by the candidate."
+        },
+        "electiveSubjects": {
+          "type": "array",
+          "description": "Exactly 3 elective UTME subjects selected alongside compulsory Use of English."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "fullName", "email", "course", "stream", "electiveSubjects", "createdAt", "updatedAt"]
+    },
+    "ExamAttempt": {
+      "title": "ExamAttempt",
+      "description": "Summary record of a completed 400-mark UTME CBT exam attempt for a specific year (2020-2026).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "examYear": {
+          "type": "integer",
+          "description": "Selected exam paper year between 2020 and 2026."
+        },
+        "course": {
+          "type": "string",
+          "description": "Candidate target course at exam time."
+        },
+        "englishCorrect": {
+          "type": "integer",
+          "description": "Correct answers in Use of English (0-60)."
+        },
+        "englishScore": {
+          "type": "integer",
+          "description": "Scaled score for Use of English (0-100)."
+        },
+        "subject2Name": {
+          "type": "string",
+          "description": "Second UTME subject name."
+        },
+        "subject2Correct": {
+          "type": "integer",
+          "description": "Correct answers in subject 2 (0-40)."
+        },
+        "subject2Score": {
+          "type": "integer",
+          "description": "Scaled score for subject 2 (0-100)."
+        },
+        "subject3Name": {
+          "type": "string",
+          "description": "Third UTME subject name."
+        },
+        "subject3Correct": {
+          "type": "integer",
+          "description": "Correct answers in subject 3 (0-40)."
+        },
+        "subject3Score": {
+          "type": "integer",
+          "description": "Scaled score for subject 3 (0-100)."
+        },
+        "subject4Name": {
+          "type": "string",
+          "description": "Fourth UTME subject name."
+        },
+        "subject4Correct": {
+          "type": "integer",
+          "description": "Correct answers in subject 4 (0-40)."
+        },
+        "subject4Score": {
+          "type": "integer",
+          "description": "Scaled score for subject 4 (0-100)."
+        },
+        "totalCorrect": {
+          "type": "integer",
+          "description": "Total correct answers across all 180 questions."
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Total questions in the sitting (180)."
+        },
+        "totalScore": {
+          "type": "integer",
+          "description": "Aggregate UTME score out of 400."
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "description": "Time spent in seconds (0-7200)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Submission timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId", "examYear", "course",
+        "englishCorrect", "englishScore",
+        "subject2Name", "subject2Correct", "subject2Score",
+        "subject3Name", "subject3Correct", "subject3Score",
+        "subject4Name", "subject4Correct", "subject4Score",
+        "totalCorrect", "totalQuestions", "totalScore",
+        "durationSeconds", "createdAt"
+      ]
+    },
+    "AttemptPaper": {
+      "title": "AttemptPaper",
+      "description": "Reviewed questions, options, student selections, correct answers, and explanations for one subject inside an exam attempt.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject name."
+        },
+        "examYear": {
+          "type": "integer",
+          "description": "Exam year (2020-2026)."
+        },
+        "correctCount": {
+          "type": "integer",
+          "description": "Correct answers in this subject paper."
+        },
+        "questionCount": {
+          "type": "integer",
+          "description": "Total questions in this subject paper."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Scaled score out of 100."
+        },
+        "items": {
+          "type": "array",
+          "description": "List of native question-review maps (max 60)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "subject", "examYear", "correctCount", "questionCount", "score", "items", "createdAt"]
+    },
+    "SeenQuestionHistory": {
+      "title": "SeenQuestionHistory",
+      "description": "Tracks seen question hashes and short topic/stem prompts per subject and year so reopening the app delivers fresh non-repeating questions.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "subjectKey": {
+          "type": "string",
+          "description": "Normalized subject identifier."
+        },
+        "examYear": {
+          "type": "integer",
+          "description": "Exam year (2020-2026)."
+        },
+        "seenHashes": {
+          "type": "array",
+          "description": "Rolling list of up to 300 seen question hashes."
+        },
+        "recentPrompts": {
+          "type": "array",
+          "description": "Rolling list of up to 40 short question stem summaries to avoid repeating."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "subjectKey", "examYear", "seenHashes", "recentPrompts", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Private candidate profile document isolated to the signed-in owner."
+    },
+    "/users/{userId}/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/ExamAttempt" },
+      "description": "User's completed 400-mark exam attempt summary records."
+    },
+    "/users/{userId}/attempts/{attemptId}/papers/{paperKey}": {
+      "schema": { "$ref": "#/entities/AttemptPaper" },
+      "description": "Full question/answer/explanation review snapshot for each of the 4 subjects in an attempt."
+    },
+    "/users/{userId}/seenQuestions/{historyKey}": {
+      "schema": { "$ref": "#/entities/SeenQuestionHistory" },
+      "description": "Non-repetition history per subject and exam year."
+    }
+  }
+}

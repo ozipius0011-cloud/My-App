@@ -1,0 +1,205 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidTimestampBound(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidStream(stream) {
+      return stream in ['SCIENCE', 'ARTS', 'COMMERCIAL'];
+    }
+
+    function isValidExamYear(year) {
+      return year is int && year >= 2020 && year <= 2026;
+    }
+
+    function isValidStudentProfile(data, userId) {
+      return data.userId == userId &&
+        isValidString(data.fullName, 1, 100) &&
+        isValidString(data.email, 3, 150) &&
+        isValidString(data.course, 1, 100) &&
+        isValidStream(data.stream) &&
+        data.electiveSubjects is list &&
+        data.electiveSubjects.size() == 3 &&
+        data.electiveSubjects[0] is string &&
+        data.electiveSubjects[0].size() >= 1 &&
+        data.electiveSubjects[0].size() <= 80 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExamAttempt(data, userId) {
+      return data.userId == userId &&
+        isValidExamYear(data.examYear) &&
+        isValidString(data.course, 1, 100) &&
+        data.englishCorrect is int && data.englishCorrect >= 0 && data.englishCorrect <= 60 &&
+        data.englishScore is int && data.englishScore >= 0 && data.englishScore <= 100 &&
+        isValidString(data.subject2Name, 1, 80) &&
+        data.subject2Correct is int && data.subject2Correct >= 0 && data.subject2Correct <= 40 &&
+        data.subject2Score is int && data.subject2Score >= 0 && data.subject2Score <= 100 &&
+        isValidString(data.subject3Name, 1, 80) &&
+        data.subject3Correct is int && data.subject3Correct >= 0 && data.subject3Correct <= 40 &&
+        data.subject3Score is int && data.subject3Score >= 0 && data.subject3Score <= 100 &&
+        isValidString(data.subject4Name, 1, 80) &&
+        data.subject4Correct is int && data.subject4Correct >= 0 && data.subject4Correct <= 40 &&
+        data.subject4Score is int && data.subject4Score >= 0 && data.subject4Score <= 100 &&
+        data.totalCorrect is int && data.totalCorrect >= 0 && data.totalCorrect <= 180 &&
+        data.totalQuestions is int && data.totalQuestions == 180 &&
+        data.totalScore is int && data.totalScore >= 0 && data.totalScore <= 400 &&
+        data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 7200 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAttemptPaper(data, userId) {
+      return data.userId == userId &&
+        isValidString(data.subject, 1, 80) &&
+        isValidExamYear(data.examYear) &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 60 &&
+        data.questionCount is int && data.questionCount >= 1 && data.questionCount <= 60 &&
+        data.score is int && data.score >= 0 && data.score <= 100 &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 60 &&
+        data.items[0] is map &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSeenQuestionHistory(data, userId) {
+      return data.userId == userId &&
+        isValidString(data.subjectKey, 1, 80) &&
+        isValidExamYear(data.examYear) &&
+        data.seenHashes is list && data.seenHashes.size() <= 300 &&
+        (data.seenHashes.size() == 0 || data.seenHashes[0] is string) &&
+        data.recentPrompts is list && data.recentPrompts.size() <= 40 &&
+        (data.recentPrompts.size() == 0 || data.recentPrompts[0] is string) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Student Profile (owner-only isolation protects PII email)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'fullName', 'email', 'course', 'stream', 'electiveSubjects', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'fullName', 'email', 'course', 'stream', 'electiveSubjects', 'createdAt', 'updatedAt']) &&
+        isValidStudentProfile(incoming(), userId) &&
+        isValidTimestampBound(incoming().createdAt) &&
+        isValidTimestampBound(incoming().updatedAt);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidStudentProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestampBound(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'course', 'stream', 'electiveSubjects', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Completed exam attempts (immutable once submitted)
+      match /attempts/{attemptId} {
+        allow get: if isOwner(userId) && isValidId(attemptId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(attemptId) &&
+          incoming().keys().hasAll([
+            'userId', 'examYear', 'course',
+            'englishCorrect', 'englishScore',
+            'subject2Name', 'subject2Correct', 'subject2Score',
+            'subject3Name', 'subject3Correct', 'subject3Score',
+            'subject4Name', 'subject4Correct', 'subject4Score',
+            'totalCorrect', 'totalQuestions', 'totalScore',
+            'durationSeconds', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'examYear', 'course',
+            'englishCorrect', 'englishScore',
+            'subject2Name', 'subject2Correct', 'subject2Score',
+            'subject3Name', 'subject3Correct', 'subject3Score',
+            'subject4Name', 'subject4Correct', 'subject4Score',
+            'totalCorrect', 'totalQuestions', 'totalScore',
+            'durationSeconds', 'createdAt'
+          ]) &&
+          isValidExamAttempt(incoming(), userId) &&
+          isValidTimestampBound(incoming().createdAt);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(attemptId);
+
+        // Per-subject review papers inside an attempt (immutable snapshot)
+        match /papers/{paperKey} {
+          allow get: if isOwner(userId) && isValidId(attemptId) && isValidId(paperKey);
+          allow list: if isOwner(userId) && isValidId(attemptId);
+
+          allow create: if isOwner(userId) &&
+            isValidId(attemptId) &&
+            isValidId(paperKey) &&
+            incoming().keys().hasAll(['userId', 'subject', 'examYear', 'correctCount', 'questionCount', 'score', 'items', 'createdAt']) &&
+            incoming().keys().hasOnly(['userId', 'subject', 'examYear', 'correctCount', 'questionCount', 'score', 'items', 'createdAt']) &&
+            isValidAttemptPaper(incoming(), userId) &&
+            isValidTimestampBound(incoming().createdAt);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(attemptId) && isValidId(paperKey);
+        }
+      }
+
+      // Non-repetition question history per subject + year
+      match /seenQuestions/{historyKey} {
+        allow get: if isOwner(userId) && isValidId(historyKey);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(historyKey) &&
+          incoming().keys().hasAll(['userId', 'subjectKey', 'examYear', 'seenHashes', 'recentPrompts', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'subjectKey', 'examYear', 'seenHashes', 'recentPrompts', 'createdAt', 'updatedAt']) &&
+          isValidSeenQuestionHistory(incoming(), userId) &&
+          isValidTimestampBound(incoming().createdAt) &&
+          isValidTimestampBound(incoming().updatedAt);
+
+        allow update: if isOwner(userId) &&
+          isValidId(historyKey) &&
+          isValidSeenQuestionHistory(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().subjectKey == existing().subjectKey &&
+          incoming().examYear == existing().examYear &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestampBound(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['seenHashes', 'recentPrompts', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(historyKey);
+      }
+    }
+  }
+}

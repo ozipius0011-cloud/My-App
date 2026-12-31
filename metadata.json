@@ -1,0 +1,6 @@
+{
+  "name": "UTME CBT Prep",
+  "description": "UTME CBT exam preparation app with 400-mark timed mock exams (60 English + 40 per subject, 2 hours), year-by-year papers from 2020 to 2026, all Science, Art, and Commercial subjects, Wounds to Wings novel questions, fresh non-repeating AI-generated questions, and full score & answer reviews.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
